@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isDateTimeInPast } from "@/lib/missions/booking-meta";
 import { parisWallToUtcIso } from "@/lib/missions/timezone";
 
-export const vehicleTypeSchema = z.enum(["AMB", "VSL"]);
+export const vehicleTypeSchema = z.enum(["AMB", "VSL", "TPMR"]);
 export const tripTypeSchema = z.enum(["aller", "retour", "aller_retour"]);
 export const sourcePlatformSchema = z.enum([
   "amblea",
@@ -58,7 +58,14 @@ export const createPatientMissionSchema = z
       .string()
       .regex(/^\d{2}:\d{2}$/, "Heure invalide (HH:mm)")
       .optional(),
-    transport_type: z.enum(["ambulance", "vsl", "AMB", "VSL"]),
+    transport_type: z.enum([
+      "ambulance",
+      "vsl",
+      "tpmr",
+      "AMB",
+      "VSL",
+      "TPMR",
+    ]),
     reason: z.string().optional(),
     comment: z.string().optional(),
     trip_type: tripTypeSchema.default("aller"),
@@ -247,8 +254,9 @@ export type ListMissionsQuery = {
 
 export function normalizeVehicleType(
   value: CreatePatientMissionInput["transport_type"],
-): "AMB" | "VSL" {
+): "AMB" | "VSL" | "TPMR" {
   if (value === "AMB" || value === "ambulance") return "AMB";
+  if (value === "TPMR" || value === "tpmr") return "TPMR";
   return "VSL";
 }
 

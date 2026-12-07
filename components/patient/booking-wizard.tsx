@@ -10,6 +10,11 @@ import {
   parisNowParts,
   suggestDefaultTime,
 } from "@/lib/missions/booking-meta";
+import {
+  vehicleTypeLabel,
+  vehicleTypePatientHint,
+  VEHICLE_TYPES,
+} from "@/lib/missions/vehicle-type";
 
 const DRAFT_STORAGE_KEY = "bibulance.booking.draft.v2";
 
@@ -51,7 +56,7 @@ type Draft = {
   relative_lastname: string;
   relative_relation: string;
   relative_phone: string;
-  transport_type: "VSL" | "AMB";
+  transport_type: "VSL" | "AMB" | "TPMR";
   days: Record<DayKey, DaySlot>;
   end_date: string;
   count: string;
@@ -1146,30 +1151,31 @@ export function BookingWizard({
           <div className="space-y-5">
             <fieldset className="space-y-3">
               <legend className="patient-label">Type de véhicule</legend>
-              <button
-                type="button"
-                className="patient-choice"
-                data-selected={draft.transport_type === "VSL"}
-                aria-pressed={draft.transport_type === "VSL"}
-                onClick={() => update("transport_type", "VSL")}
-              >
-                <span className="block">Voiture sanitaire (VSL)</span>
-                <span className="mt-1 block text-base font-normal text-[var(--muted)]">
-                  Pour une personne qui peut s’asseoir
-                </span>
-              </button>
-              <button
-                type="button"
-                className="patient-choice"
-                data-selected={draft.transport_type === "AMB"}
-                aria-pressed={draft.transport_type === "AMB"}
-                onClick={() => update("transport_type", "AMB")}
-              >
-                <span className="block">Ambulance</span>
-                <span className="mt-1 block text-base font-normal text-[var(--muted)]">
-                  Pour une personne allongée ou avec soins
-                </span>
-              </button>
+              {VEHICLE_TYPES.map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  className="patient-choice"
+                  data-selected={draft.transport_type === type}
+                  aria-pressed={draft.transport_type === type}
+                  onClick={() => {
+                    setDraft((d) => ({
+                      ...d,
+                      transport_type: type,
+                      specialties:
+                        type === "TPMR"
+                          ? { ...d.specialties, fauteuil: true }
+                          : d.specialties,
+                    }));
+                    setError(null);
+                  }}
+                >
+                  <span className="block">{vehicleTypeLabel(type)}</span>
+                  <span className="mt-1 block text-base font-normal text-[var(--muted)]">
+                    {vehicleTypePatientHint(type)}
+                  </span>
+                </button>
+              ))}
             </fieldset>
 
             <fieldset className="space-y-3">
@@ -1340,11 +1346,7 @@ export function BookingWizard({
               )}
               <ReviewRow
                 label="Véhicule"
-                value={
-                  draft.transport_type === "AMB"
-                    ? "Ambulance"
-                    : "Voiture sanitaire (VSL)"
-                }
+                value={vehicleTypeLabel(draft.transport_type)}
               />
               <ReviewRow
                 label="Besoins"

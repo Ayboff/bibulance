@@ -11,6 +11,7 @@ import { dedupePatientVisibleMissions } from "@/lib/patient/trips";
 import { formatDateTime, formatTime } from "@/lib/missions/format";
 import { canPatientCancel } from "@/lib/missions/transitions";
 import { useMissionsCreatedByRealtime } from "@/lib/missions/realtime";
+import { vehicleTypeLabel } from "@/lib/missions/vehicle-type";
 import type { Mission } from "@/types/database";
 
 function mergeMission(list: Mission[], mission: Mission, eventType: string) {
@@ -266,7 +267,7 @@ function TripCard({
       ) : null}
 
       <p className="text-base font-semibold">
-        {mission.vehicle_type === "AMB" ? "Ambulance" : "Voiture sanitaire (VSL)"}
+        {vehicleTypeLabel(mission.vehicle_type)}
       </p>
     </li>
   );

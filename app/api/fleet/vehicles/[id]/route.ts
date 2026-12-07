@@ -9,7 +9,7 @@ type Params = { params: Promise<{ id: string }> };
 
 const patchSchema = z.object({
   code: z.string().min(1).optional(),
-  vehicle_type: z.enum(["AMB", "VSL"]).optional(),
+  vehicle_type: z.enum(["AMB", "VSL", "TPMR"]).optional(),
   is_active: z.boolean().optional(),
 });
 

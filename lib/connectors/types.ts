@@ -12,7 +12,7 @@ export type CanonicalMission = {
   destination_address?: string | null;
   patient_first_name?: string | null;
   patient_last_name?: string | null;
-  vehicle_type?: "AMB" | "VSL" | null;
+  vehicle_type?: "AMB" | "VSL" | "TPMR" | null;
   care_type?: string | null;
   floor_info?: string | null;
   notes?: string | null;

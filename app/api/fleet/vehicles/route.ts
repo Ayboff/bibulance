@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 
 const createSchema = z.object({
   code: z.string().min(1),
-  vehicle_type: z.enum(["AMB", "VSL"]),
+  vehicle_type: z.enum(["AMB", "VSL", "TPMR"]),
 });
 
 export async function GET() {
