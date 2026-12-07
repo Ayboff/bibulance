@@ -125,7 +125,7 @@ export function VehicleQrPosters({
             Bibulance
           </p>
           <p className="text-xs text-white/75 sm:text-sm">
-            Ambulance · VSL · sans appeler
+            Ambulance · VSL · TPMR
           </p>
         </div>
       </article>

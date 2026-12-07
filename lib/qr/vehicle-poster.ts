@@ -22,4 +22,4 @@ export async function qrDataUrl(text: string, size = 720): Promise<string> {
 export const VEHICLE_QR_HEADLINE = "Scannez pour commander";
 
 export const VEHICLE_QR_TAGLINE =
-  "Ambulance ou VSL : plus besoin d’appeler. La commande se fait en ligne sur Bibulance.";
+  "Ambulance, VSL ou TPMR : plus besoin d’appeler. La commande se fait en ligne sur Bibulance.";

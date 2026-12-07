@@ -28,6 +28,7 @@ import {
   toDatetimeLocalValue,
 } from "@/lib/missions/format";
 import { useCompanyMissionsRealtime } from "@/lib/missions/realtime";
+import { vehicleTypeLabel } from "@/lib/missions/vehicle-type";
 import type { Mission, VehicleType } from "@/types/database";
 
 type ViewMode = "upcoming" | "history";
@@ -484,7 +485,7 @@ function ConfirmedMissionDetail({
         <DetailRow label="Type de trajet" value={tripLabel} />
         <DetailRow
           label="Véhicule demandé"
-          value={mission.vehicle_type === "AMB" ? "Ambulance" : "VSL"}
+          value={vehicleTypeLabel(mission.vehicle_type)}
         />
         {editable ? (
           <div className="space-y-2 pt-1">

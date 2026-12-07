@@ -199,8 +199,9 @@ export function FleetPanel({
               value={vehicleType}
               onChange={(e) => setVehicleType(e.target.value as VehicleType)}
             >
-              <option value="VSL">VSL</option>
-              <option value="AMB">AMB</option>
+              <option value="VSL">VSL — voiture sanitaire</option>
+              <option value="TPMR">TPMR — mobilité réduite</option>
+              <option value="AMB">AMB — ambulance</option>
             </select>
           </div>
           <Button type="submit" loading={busy}>

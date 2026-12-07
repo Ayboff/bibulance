@@ -33,6 +33,12 @@ describe("createPatientMissionSchema regression", () => {
         .success,
     ).toBe(true); // 10 digits
     expect(createPatientMissionSchema.safeParse(base).success).toBe(true);
+    expect(
+      createPatientMissionSchema.safeParse({
+        ...base,
+        transport_type: "TPMR",
+      }).success,
+    ).toBe(true);
   });
 
   it("rejects letter-only NIR that would previously collapse to empty", () => {

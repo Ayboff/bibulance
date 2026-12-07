@@ -41,6 +41,8 @@ export const metadata: Metadata = {
     "transport sanitaire",
     "ambulance",
     "VSL",
+    "TPMR",
+    "transport personnes mobilité réduite",
     "régulation ambulance",
     "commander ambulance",
     "société d’ambulances",

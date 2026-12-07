@@ -16,9 +16,12 @@ export function mapExternalStatus(raw?: string | null): MissionStatus {
 
 export function mapVehicleType(
   raw?: string | null,
-): "AMB" | "VSL" | null {
+): "AMB" | "VSL" | "TPMR" | null {
   if (!raw) return null;
   const s = raw.toUpperCase();
+  if (s.includes("TPMR") || s.includes("MOBILITE") || s.includes("MOBILITÉ")) {
+    return "TPMR";
+  }
   if (s.includes("AMB") || s.includes("AMBULANCE")) return "AMB";
   if (s.includes("VSL")) return "VSL";
   return null;

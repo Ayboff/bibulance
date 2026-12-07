@@ -7,7 +7,7 @@ export type Json =
   | Json[];
 
 export type AppRole = "owner" | "admin" | "regulator" | "driver" | "patient";
-export type VehicleType = "AMB" | "VSL";
+export type VehicleType = "AMB" | "VSL" | "TPMR";
 export type TripType = "aller" | "retour" | "aller_retour";
 export type MissionStatus =
   | "incoming"

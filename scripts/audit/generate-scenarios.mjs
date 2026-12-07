@@ -28,7 +28,7 @@ const ROLES = ["patient", "regulator", "admin", "owner", "driver", "anonymous"];
 const DISPATCH = ["specific", "partners"];
 const BOOKING = ["once", "iterative"];
 const TRIP = ["aller", "retour", "aller_retour"];
-const TRANSPORT = ["AMB", "VSL", "ambulance", "vsl"];
+const TRANSPORT = ["AMB", "VSL", "TPMR", "ambulance", "vsl", "tpmr"];
 const DEVICES = ["mobile", "tablet", "desktop", "screen_reader"];
 const RELATIVE = [false, true];
 const ADDRESS_QUALITY = [
@@ -294,7 +294,7 @@ for (const payload of payloads) {
   for (const role of ROLES) {
     for (const status of STATUSES) {
       for (const dispatch of DISPATCH) {
-        for (const transport of ["AMB", "VSL"]) {
+        for (const transport of ["AMB", "VSL", "TPMR"]) {
           push({
             category: "E_security",
             role,
