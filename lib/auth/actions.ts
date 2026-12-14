@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { passwordResetRedirectTo } from "@/lib/auth/app-origin";
 import { safeNextPath } from "@/lib/auth/safe-next";
+import { sendBrandedPasswordResetEmail } from "@/lib/email/send-password-reset";
 import { sendWelcomeEmailForUser } from "@/lib/email/send-welcome";
 import { createClient } from "@/lib/supabase/server";
 
@@ -117,7 +118,8 @@ const emailOnlySchema = z.object({
 });
 
 /**
- * Envoie le mail Supabase de réinitialisation si le compte existe.
+ * Envoie un email Bibulance (Resend + logo) avec lien de reset.
+ * Si Resend n’est pas configuré, repli sur l’email Supabase par défaut.
  * Message toujours générique (ne révèle pas si l’email est connu).
  */
 export async function requestPasswordReset(
@@ -131,20 +133,25 @@ export async function requestPasswordReset(
     return { error: parsed.error.issues[0]?.message ?? "Email invalide" };
   }
 
-  const supabase = await createClient();
+  const branded = await sendBrandedPasswordResetEmail(parsed.data.email);
 
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: passwordResetRedirectTo(),
-  });
-
-  if (error) {
-    // Ne pas exposer le détail (rate limit, etc.) de façon trop précise
-    console.warn("[auth] resetPasswordForEmail:", error.message);
+  if (branded.ok && branded.skipped === "not_configured") {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      parsed.data.email,
+      { redirectTo: passwordResetRedirectTo() },
+    );
+    if (error) {
+      console.warn("[auth] resetPasswordForEmail fallback:", error.message);
+    }
+  } else if (!branded.ok) {
+    console.warn("[auth] branded reset email failed:", branded.error);
+    // Ne pas bloquer l’UX avec un détail technique
   }
 
   return {
     success:
-      "Si un compte existe pour cet email, vous recevrez un lien pour choisir un nouveau mot de passe. Vérifiez aussi vos spams.",
+      "Si un compte existe pour cet email, vous recevrez un message de Bibulance pour choisir un nouveau mot de passe. Vérifiez aussi vos spams.",
   };
 }
 

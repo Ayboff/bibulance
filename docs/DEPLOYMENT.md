@@ -32,7 +32,7 @@ Dans **Vercel → Project → Settings → Environment Variables**, pour Product
 | `SUPABASE_SERVICE_ROLE_KEY` | Server only | **jamais** `NEXT_PUBLIC_` |
 | `CRON_SECRET` | Server only | Vercel l’injecte sur les Cron Jobs |
 | `CONNECTOR_ENCRYPTION_KEY` | Server only | chiffrement credentials connecteurs |
-| `RESEND_API_KEY` | Server only | emails de bienvenue après confirmation d’inscription ([Resend](https://resend.com)) |
+| `RESEND_API_KEY` | Server only | emails Bibulance (bienvenue + mot de passe oublié) via [Resend](https://resend.com) |
 | `EMAIL_FROM` | Server only | expéditeur vérifié, ex. `Bibulance <bonjour@bibulance.fr>` |
 
 Sans `RESEND_API_KEY`, l’inscription fonctionne mais le mail de bienvenue est ignoré (log serveur).
@@ -83,7 +83,7 @@ npm run db:push
      - `https://bibulance.vercel.app/**`
      - `http://localhost:3000/auth/confirm`
      - `http://localhost:3000/callback` (dev)
-   - Templates Auth : email **Reset password** (défaut Supabase OK)
+   - Reset password : email **brandé Bibulance** via Resend (`RESEND_API_KEY` + `EMAIL_FROM`). Le template Supabase n’est qu’un repli.
 
 4. **Authentication → Providers** : Email activé (confirm email recommandé).
    Après confirmation (lien `/callback`), Bibulance envoie un **email de bienvenue** via Resend
