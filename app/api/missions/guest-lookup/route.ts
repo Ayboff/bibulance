@@ -5,13 +5,14 @@ import { ApiError, jsonError } from "@/lib/api/http";
 import {
   guestTokensCookieOptions,
   mergeGuestTokens,
+  normalizePhoneDigits,
   readGuestTokensFromCookies,
 } from "@/lib/guest/tokens";
-import { listMissionsByPhoneAndLastName } from "@/lib/missions/guest-service";
+import { listMissionsByPhoneLookup } from "@/lib/missions/guest-service";
 
 const bodySchema = z.object({
   phone: z.string().min(1),
-  lastname: z.string().min(2, "Nom requis"),
+  lastname: z.string().optional(),
 });
 
 export async function POST(request: Request) {
@@ -24,7 +25,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const { missions, tokens } = await listMissionsByPhoneAndLastName(
+    if (normalizePhoneDigits(parsed.data.phone).length < 10) {
+      return jsonError(
+        new ApiError(400, "Téléphone requis (10 chiffres minimum)"),
+      );
+    }
+
+    const { missions, tokens } = await listMissionsByPhoneLookup(
       parsed.data.phone,
       parsed.data.lastname,
     );
@@ -33,7 +40,7 @@ export async function POST(request: Request) {
       return jsonError(
         new ApiError(
           404,
-          "Aucun trajet trouvé pour ce téléphone et ce nom. Vérifiez la saisie.",
+          "Aucun trajet trouvé pour ce numéro. Vérifiez la saisie.",
         ),
       );
     }

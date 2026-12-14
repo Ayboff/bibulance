@@ -77,8 +77,10 @@ npm run db:push
    - Site URL : `https://app.bibulance.fr`
    - Redirect URLs :
      - `https://app.bibulance.fr/callback`
+     - `https://app.bibulance.fr/callback?next=/reset-password`
      - `https://app.bibulance.fr/**` (si besoin previews)
      - `http://localhost:3000/callback` (dev)
+   - Templates Auth : activer l’email **Reset password** (fourni par Supabase)
 
 4. **Authentication → Providers** : Email activé (confirm email recommandé).
    Après confirmation (lien `/callback`), Bibulance envoie un **email de bienvenue** via Resend

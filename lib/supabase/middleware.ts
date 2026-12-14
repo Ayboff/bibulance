@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import type { Database } from "@/types/database";
 
-const AUTH_PATHS = ["/login", "/register"];
+const AUTH_PATHS = ["/login", "/register", "/forgot-password"];
 /** Compte seulement — /commander et /mes-transports sont ouverts (invité OK). */
 const PATIENT_PROTECTED = ["/compte"];
 const PRO_PREFIX = "/pro";
