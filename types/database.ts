@@ -429,6 +429,10 @@ export type Database = {
         Args: Record<string, unknown>;
         Returns: { id: string; name: string; slug: string }[];
       };
+      list_partner_pool_companies: {
+        Args: Record<string, unknown>;
+        Returns: { id: string; name: string; slug: string }[];
+      };
       company_pec_offset_minutes: {
         Args: { p_company_id: string };
         Returns: number;
