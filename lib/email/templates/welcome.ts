@@ -1,3 +1,5 @@
+import { escapeHtml } from "@/lib/email/escape-html";
+
 export type WelcomeAudience = "patient" | "company";
 
 export type WelcomeEmailContent = {
@@ -173,12 +175,4 @@ export function buildWelcomeEmail(params: WelcomeParams): WelcomeEmailContent {
   ].join("\n");
 
   return { subject, html, text };
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 }
