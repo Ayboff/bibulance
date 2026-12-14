@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/api/http";
 import {
   createGuestAccessToken,
   normalizePhoneDigits,
+  phoneDigitVariants,
 } from "@/lib/guest/tokens";
 import {
   buildRdvIso,
@@ -255,38 +256,84 @@ export async function listMissionsByGuestTokens(
   });
 }
 
-export async function listMissionsByPhoneAndLastName(
+function missionPhoneDigits(mission: Mission): string {
+  const p = payloadOf(mission);
+  if (typeof p.phone_digits === "string" && p.phone_digits) {
+    return normalizePhoneDigits(p.phone_digits);
+  }
+  return normalizePhoneDigits(String(p.phone ?? ""));
+}
+
+/**
+ * Retrouve les trajets guest par téléphone (nom optionnel pour affiner).
+ */
+export async function listMissionsByPhoneLookup(
   phone: string,
-  lastName: string,
+  lastName?: string,
 ): Promise<{ missions: Mission[]; tokens: string[] }> {
-  const digits = normalizePhoneDigits(phone);
-  const last = lastName.trim().toLowerCase();
-  if (digits.length < 10 || last.length < 2) {
-    throw new ApiError(400, "Téléphone (10 chiffres) et nom requis");
+  const variants = phoneDigitVariants(phone);
+  const longest = variants.reduce((n, v) => Math.max(n, v.length), 0);
+  if (longest < 10) {
+    throw new ApiError(400, "Téléphone requis (10 chiffres minimum)");
   }
 
+  const last = lastName?.trim().toLowerCase() ?? "";
   const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("missions")
-    .select("*")
-    .eq("source_platform", "bibulance_web")
-    .is("deleted_at", null)
-    .ilike("patient_last_name", lastName.trim())
-    .order("rdv_time", { ascending: false })
-    .limit(200);
 
-  if (error) throw new ApiError(500, error.message);
+  const byId = new Map<string, Mission>();
 
-  const matched = (data ?? []).filter((m) => {
-    const p = payloadOf(m);
-    const storedDigits =
-      typeof p.phone_digits === "string"
-        ? p.phone_digits
-        : normalizePhoneDigits(String(p.phone ?? ""));
-    if (storedDigits !== digits) return false;
-    const name = (m.patient_last_name ?? "").trim().toLowerCase();
-    return name === last;
-  });
+  for (const variant of variants) {
+    const { data, error } = await admin
+      .from("missions")
+      .select("*")
+      .eq("source_platform", "bibulance_web")
+      .is("deleted_at", null)
+      .contains("external_payload", { phone_digits: variant })
+      .order("rdv_time", { ascending: false })
+      .limit(80);
+
+    if (error) throw new ApiError(500, error.message);
+    for (const m of data ?? []) byId.set(m.id, m);
+  }
+
+  // Filet de sécurité : anciennes missions sans phone_digits structuré
+  if (byId.size === 0) {
+    let query = admin
+      .from("missions")
+      .select("*")
+      .eq("source_platform", "bibulance_web")
+      .is("deleted_at", null)
+      .order("rdv_time", { ascending: false })
+      .limit(200);
+
+    if (last.length >= 2) {
+      query = query.ilike("patient_last_name", lastName!.trim());
+    }
+
+    const { data, error } = await query;
+    if (error) throw new ApiError(500, error.message);
+
+    const variantSet = new Set(variants);
+    for (const m of data ?? []) {
+      const stored = missionPhoneDigits(m);
+      if (!stored) continue;
+      if (
+        variantSet.has(stored) ||
+        phoneDigitVariants(stored).some((v) => variantSet.has(v))
+      ) {
+        byId.set(m.id, m);
+      }
+    }
+  }
+
+  let matched = [...byId.values()];
+  if (last.length >= 2) {
+    matched = matched.filter(
+      (m) => (m.patient_last_name ?? "").trim().toLowerCase() === last,
+    );
+  }
+
+  matched.sort((a, b) => b.rdv_time.localeCompare(a.rdv_time));
 
   const tokens = [
     ...new Set(
@@ -297,6 +344,14 @@ export async function listMissionsByPhoneAndLastName(
   ];
 
   return { missions: matched, tokens };
+}
+
+/** @deprecated Prefer listMissionsByPhoneLookup — kept for clarity at call sites. */
+export async function listMissionsByPhoneAndLastName(
+  phone: string,
+  lastName: string,
+): Promise<{ missions: Mission[]; tokens: string[] }> {
+  return listMissionsByPhoneLookup(phone, lastName);
 }
 
 export async function cancelGuestMission(

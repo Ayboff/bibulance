@@ -18,7 +18,10 @@ export function GuestLookupForm() {
       const res = await fetch("/api/missions/guest-lookup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, lastname }),
+        body: JSON.stringify({
+          phone,
+          lastname: lastname.trim() || undefined,
+        }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Recherche impossible");
@@ -34,8 +37,8 @@ export function GuestLookupForm() {
     <form onSubmit={onSubmit} className="patient-card space-y-4">
       <p className="font-bold text-[var(--accent)]">Retrouver mes trajets</p>
       <p className="text-base text-[var(--muted)]">
-        Saisissez le téléphone et le nom du patient utilisés lors de la
-        commande (sans compte).
+        Comme pour un billet de train : entrez le numéro de téléphone utilisé
+        lors de la commande (sans compte). Le nom est optionnel pour affiner.
       </p>
       <div>
         <label className="patient-label" htmlFor="guest-phone">
@@ -55,12 +58,12 @@ export function GuestLookupForm() {
       </div>
       <div>
         <label className="patient-label" htmlFor="guest-last">
-          Nom du patient
+          Nom du patient{" "}
+          <span className="font-normal text-[var(--muted)]">(optionnel)</span>
         </label>
         <input
           id="guest-last"
           className="patient-input"
-          required
           autoComplete="family-name"
           value={lastname}
           onChange={(e) => setLastname(e.target.value)}

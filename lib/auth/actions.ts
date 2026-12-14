@@ -111,6 +111,88 @@ export async function signOut() {
   redirect("/login");
 }
 
+const emailOnlySchema = z.object({
+  email: z.string().email("Email invalide"),
+});
+
+/**
+ * Envoie le mail Supabase de réinitialisation si le compte existe.
+ * Message toujours générique (ne révèle pas si l’email est connu).
+ */
+export async function requestPasswordReset(
+  _prev: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const parsed = emailOnlySchema.safeParse({
+    email: formString(formData, "email"),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Email invalide" };
+  }
+
+  const supabase = await createClient();
+  const origin = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: `${origin}/callback?next=${encodeURIComponent("/reset-password")}`,
+  });
+
+  if (error) {
+    // Ne pas exposer le détail (rate limit, etc.) de façon trop précise
+    console.warn("[auth] resetPasswordForEmail:", error.message);
+  }
+
+  return {
+    success:
+      "Si un compte existe pour cet email, vous recevrez un lien pour choisir un nouveau mot de passe. Vérifiez aussi vos spams.",
+  };
+}
+
+const newPasswordSchema = z
+  .object({
+    password: z.string().min(8, "Mot de passe : 8 caractères minimum"),
+    confirm: z.string().min(8, "Confirmation requise"),
+  })
+  .refine((d) => d.password === d.confirm, {
+    message: "Les mots de passe ne correspondent pas",
+    path: ["confirm"],
+  });
+
+export async function updatePasswordAfterReset(
+  _prev: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const parsed = newPasswordSchema.safeParse({
+    password: formString(formData, "password"),
+    confirm: formString(formData, "confirm"),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Données invalides" };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      error:
+        "Lien expiré ou session absente. Demandez un nouveau lien « mot de passe oublié ».",
+    };
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password: parsed.data.password,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  redirect("/compte");
+}
+
 export async function createCompanyAction(
   _prev: AuthActionState,
   formData: FormData,

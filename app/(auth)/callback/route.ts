@@ -17,7 +17,8 @@ export async function GET(request: Request) {
         data: { user },
       } = await supabase.auth.getUser();
 
-      if (user?.id) {
+      // Pas d’email de bienvenue sur reset mot de passe
+      if (user?.id && next !== "/reset-password") {
         const audienceHint = next.startsWith("/pro")
           ? ("company" as const)
           : next.startsWith("/commander")

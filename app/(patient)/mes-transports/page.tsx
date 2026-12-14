@@ -63,7 +63,7 @@ export default async function MesTransportsPage() {
         <p className="patient-lead mt-2">
           {session
             ? "Suivez l’état de vos transports. L’heure de prise en charge se met à jour automatiquement."
-            : "Sans compte : vos trajets restent visibles sur cet appareil, ou via téléphone + nom."}
+            : "Sans compte : vos trajets restent visibles sur cet appareil, ou via votre numéro de téléphone."}
         </p>
       </div>
 

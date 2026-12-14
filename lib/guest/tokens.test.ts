@@ -4,12 +4,22 @@ import {
   createGuestAccessToken,
   mergeGuestTokens,
   normalizePhoneDigits,
+  phoneDigitVariants,
 } from "@/lib/guest/tokens";
 
 describe("guest tokens", () => {
   it("normalizes phone to digits", () => {
     expect(normalizePhoneDigits("06 12 34 56 78")).toBe("0612345678");
     expect(normalizePhoneDigits("+33 6 12-34-56-78")).toBe("33612345678");
+  });
+
+  it("builds FR phone variants for lookup", () => {
+    expect(phoneDigitVariants("06 12 34 56 78")).toEqual(
+      expect.arrayContaining(["0612345678", "33612345678"]),
+    );
+    expect(phoneDigitVariants("+33 6 12 34 56 78")).toEqual(
+      expect.arrayContaining(["33612345678", "0612345678"]),
+    );
   });
 
   it("creates opaque tokens", () => {

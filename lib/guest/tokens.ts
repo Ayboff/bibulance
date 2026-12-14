@@ -10,6 +10,23 @@ export function normalizePhoneDigits(phone: string): string {
   return phone.replace(/\D/g, "");
 }
 
+/**
+ * Variantes FR usuelles pour retrouver un trajet (06… ↔ 33…).
+ * Sert la recherche « téléphone seul », style billet de train.
+ */
+export function phoneDigitVariants(phone: string): string[] {
+  const digits = normalizePhoneDigits(phone);
+  if (!digits) return [];
+  const variants = new Set<string>([digits]);
+  if (digits.startsWith("33") && digits.length >= 11) {
+    variants.add(`0${digits.slice(2)}`);
+  }
+  if (digits.startsWith("0") && digits.length === 10) {
+    variants.add(`33${digits.slice(1)}`);
+  }
+  return [...variants];
+}
+
 export function createGuestAccessToken(): string {
   return crypto.randomUUID().replace(/-/g, "");
 }
