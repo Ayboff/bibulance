@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Syne } from "next/font/google";
 
+import { AuthSessionBootstrap } from "@/components/auth/auth-session-bootstrap";
 import { OrganizationJsonLd } from "@/components/seo/json-ld";
 import {
   getSiteOrigin,
@@ -114,6 +115,7 @@ export default function RootLayout({
       className={`${jakarta.variable} ${syne.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
+        <AuthSessionBootstrap />
         <OrganizationJsonLd />
         {children}
       </body>
