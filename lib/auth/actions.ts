@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { passwordResetRedirectTo } from "@/lib/auth/app-origin";
 import { safeNextPath } from "@/lib/auth/safe-next";
 import { sendWelcomeEmailForUser } from "@/lib/email/send-welcome";
 import { createClient } from "@/lib/supabase/server";
@@ -131,10 +132,9 @@ export async function requestPasswordReset(
   }
 
   const supabase = await createClient();
-  const origin = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${origin}/callback?next=${encodeURIComponent("/reset-password")}`,
+    redirectTo: passwordResetRedirectTo(),
   });
 
   if (error) {

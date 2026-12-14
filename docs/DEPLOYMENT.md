@@ -75,12 +75,15 @@ npm run db:push
 
 3. **Authentication → URL Configuration**
    - Site URL : `https://app.bibulance.fr`
+   - **Site URL** = même valeur que `NEXT_PUBLIC_APP_URL` (ex. `https://bibulance.vercel.app`)
    - Redirect URLs :
-     - `https://app.bibulance.fr/callback`
-     - `https://app.bibulance.fr/callback?next=/reset-password`
-     - `https://app.bibulance.fr/**` (si besoin previews)
+     - `https://bibulance.vercel.app/auth/confirm`
+     - `https://bibulance.vercel.app/auth/confirm**`
+     - `https://bibulance.vercel.app/callback`
+     - `https://bibulance.vercel.app/**`
+     - `http://localhost:3000/auth/confirm`
      - `http://localhost:3000/callback` (dev)
-   - Templates Auth : activer l’email **Reset password** (fourni par Supabase)
+   - Templates Auth : email **Reset password** (défaut Supabase OK)
 
 4. **Authentication → Providers** : Email activé (confirm email recommandé).
    Après confirmation (lien `/callback`), Bibulance envoie un **email de bienvenue** via Resend

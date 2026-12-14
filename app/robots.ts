@@ -12,6 +12,9 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [
           "/api/",
           "/callback",
+          "/auth/",
+          "/reset-password",
+          "/forgot-password",
           "/compte",
           "/pro/",
           "/commander",
