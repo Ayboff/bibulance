@@ -2,6 +2,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/http";
 import {
+  acceptsOnlineBooking,
+  isInPartnerPool,
+  parseCompanySettings,
+  resolvedBookingForm,
+  resolvedEnabledTransportTypes,
+  type BookingFormFieldConfig,
+  type BookingFormFieldId,
+} from "@/lib/company/settings";
+import {
   createGuestAccessToken,
   normalizePhoneDigits,
   phoneDigitVariants,
@@ -14,7 +23,15 @@ import {
 import { sealNir } from "@/lib/privacy/nir";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { canPatientCancel } from "@/lib/missions/transitions";
-import type { Database, Json, Mission } from "@/types/database";
+import type { Database, Json, Mission, VehicleType } from "@/types/database";
+
+export type BookableCompanyPublic = {
+  id: string;
+  name: string;
+  slug: string;
+  enabled_transport_types: VehicleType[];
+  booking_form: Record<BookingFormFieldId, BookingFormFieldConfig>;
+};
 
 type Client = SupabaseClient<Database>;
 type Admin = ReturnType<typeof createAdminClient>;
@@ -59,19 +76,46 @@ function subtractMinutes(isoUtc: string, minutes: number): string {
   return d.toISOString();
 }
 
-async function listActiveCompanies(admin: Admin) {
+function mapCompanyRow(row: {
+  id: string;
+  name: string;
+  slug: string;
+  settings?: unknown;
+}): BookableCompanyPublic {
+  const settings = parseCompanySettings(row.settings);
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    enabled_transport_types: resolvedEnabledTransportTypes(settings),
+    booking_form: resolvedBookingForm(settings),
+  };
+}
+
+async function listActiveCompanies(
+  admin: Admin,
+  mode: "bookable" | "partners" = "bookable",
+): Promise<BookableCompanyPublic[]> {
   const { data, error } = await admin
     .from("companies")
-    .select("id, name, slug")
+    .select("id, name, slug, settings")
     .eq("is_active", true)
     .order("name");
   if (error) throw new ApiError(500, error.message);
-  return data ?? [];
+
+  return (data ?? [])
+    .filter((row) => {
+      const settings = parseCompanySettings(row.settings);
+      if (!acceptsOnlineBooking(settings)) return false;
+      if (mode === "partners" && !isInPartnerPool(settings)) return false;
+      return true;
+    })
+    .map(mapCompanyRow);
 }
 
 export async function listBookableCompaniesPublic() {
   const admin = createAdminClient();
-  return listActiveCompanies(admin);
+  return listActiveCompanies(admin, "bookable");
 }
 
 export type CreateGuestMissionResult = {
@@ -95,7 +139,7 @@ export async function createGuestPatientMission(
 
   let targetCompanies: { id: string; name: string; slug: string }[];
   if (dispatchMode === "partners") {
-    targetCompanies = await listActiveCompanies(admin);
+    targetCompanies = await listActiveCompanies(admin, "partners");
     if (targetCompanies.length === 0) {
       throw new ApiError(400, "Aucune société partenaire disponible");
     }
@@ -103,7 +147,7 @@ export async function createGuestPatientMission(
     if (!input.company_id) throw new ApiError(400, "Société requise");
     const { data: company, error } = await admin
       .from("companies")
-      .select("id, name, slug")
+      .select("id, name, slug, settings")
       .eq("id", input.company_id)
       .eq("is_active", true)
       .maybeSingle();
@@ -407,10 +451,10 @@ export async function getCompanyBySlug(slug: string) {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("companies")
-    .select("id, name, slug")
+    .select("id, name, slug, settings")
     .eq("slug", slug)
     .eq("is_active", true)
     .maybeSingle();
   if (error) throw new ApiError(500, error.message);
-  return data;
+  return data ? mapCompanyRow(data) : null;
 }

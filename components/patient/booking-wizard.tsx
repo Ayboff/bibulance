@@ -11,6 +11,11 @@ import {
   suggestDefaultTime,
 } from "@/lib/missions/booking-meta";
 import {
+  DEFAULT_BOOKING_FORM,
+  type BookingFormFieldConfig,
+  type BookingFormFieldId,
+} from "@/lib/company/settings";
+import {
   PATIENT_SPECIALTY_OPTIONS,
   sanitizeSpecialtiesForVehicle,
   specialtiesAllowedForVehicle,
@@ -18,10 +23,17 @@ import {
   vehicleTypePatientHint,
   VEHICLE_TYPES,
 } from "@/lib/missions/vehicle-type";
+import type { VehicleType } from "@/types/database";
 
 const DRAFT_STORAGE_KEY = "bibulance.booking.draft.v2";
 
-type Company = { id: string; name: string; slug: string };
+type Company = {
+  id: string;
+  name: string;
+  slug: string;
+  enabled_transport_types?: VehicleType[];
+  booking_form?: Record<BookingFormFieldId, BookingFormFieldConfig>;
+};
 
 type DayKey =
   | "Lundi"
@@ -179,6 +191,11 @@ export function BookingWizard({
       ? presetCompanyId
       : undefined;
 
+  const selectedCompany =
+    lockedCompanyId
+      ? companies.find((c) => c.id === lockedCompanyId)
+      : undefined;
+
   const [stepIndex, setStepIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -218,6 +235,38 @@ export function BookingWizard({
   });
   const [draftHydrated, setDraftHydrated] = useState(false);
   const [draftRestoredNotice, setDraftRestoredNotice] = useState(false);
+
+  const activeCompany =
+    draft.dispatch_mode === "specific"
+      ? companies.find((c) => c.id === draft.company_id)
+      : selectedCompany;
+
+  const allowedTransportTypes =
+    activeCompany?.enabled_transport_types &&
+    activeCompany.enabled_transport_types.length > 0
+      ? VEHICLE_TYPES.filter((t) =>
+          activeCompany.enabled_transport_types!.includes(t),
+        )
+      : [...VEHICLE_TYPES];
+
+  const formFields: Record<BookingFormFieldId, BookingFormFieldConfig> = {
+    ...DEFAULT_BOOKING_FORM,
+    ...(activeCompany?.booking_form ?? {}),
+  };
+
+  useEffect(() => {
+    if (
+      allowedTransportTypes.length > 0 &&
+      !allowedTransportTypes.includes(draft.transport_type)
+    ) {
+      const next = allowedTransportTypes[0]!;
+      setDraft((d) => ({
+        ...d,
+        transport_type: next,
+        specialties: sanitizeSpecialtiesForVehicle(next, d.specialties),
+      }));
+    }
+  }, [allowedTransportTypes, draft.transport_type]);
 
   useEffect(() => {
     try {
@@ -981,23 +1030,29 @@ export function BookingWizard({
                       required
                     />
                   </div>
-                  <div>
-                    <label
-                      className="patient-label"
-                      htmlFor={`${formId}-rel-link`}
-                    >
-                      Lien avec le patient (ex. : fils, fille, aidant)
-                    </label>
-                    <input
-                      id={`${formId}-rel-link`}
-                      className="patient-input"
-                      value={draft.relative_relation}
-                      onChange={(e) =>
-                        update("relative_relation", e.target.value)
-                      }
-                      placeholder="Fils, fille, voisin…"
-                    />
-                  </div>
+                  {formFields.relative_relation.visible ? (
+                    <div>
+                      <label
+                        className="patient-label"
+                        htmlFor={`${formId}-rel-link`}
+                      >
+                        {formFields.relative_relation.label}
+                        {formFields.relative_relation.required
+                          ? " (obligatoire)"
+                          : ""}
+                      </label>
+                      <input
+                        id={`${formId}-rel-link`}
+                        className="patient-input"
+                        value={draft.relative_relation}
+                        onChange={(e) =>
+                          update("relative_relation", e.target.value)
+                        }
+                        placeholder="Fils, fille, voisin…"
+                        required={formFields.relative_relation.required}
+                      />
+                    </div>
+                  ) : null}
                   <div>
                     <label
                       className="patient-label"
@@ -1052,29 +1107,38 @@ export function BookingWizard({
                       required
                     />
                   </div>
-                  <div>
-                    <label
-                      className="patient-label"
-                      htmlFor={`${formId}-birth`}
-                    >
-                      Date de naissance
-                    </label>
-                    <input
-                      id={`${formId}-birth`}
-                      className="patient-input"
-                      type="date"
-                      value={draft.patient_birthdate}
-                      onChange={(e) =>
-                        update("patient_birthdate", e.target.value)
-                      }
-                      required
+                  {formFields.patient_birthdate.visible ? (
+                    <div>
+                      <label
+                        className="patient-label"
+                        htmlFor={`${formId}-birth`}
+                      >
+                        {formFields.patient_birthdate.label}
+                        {formFields.patient_birthdate.required
+                          ? " (obligatoire)"
+                          : ""}
+                      </label>
+                      <input
+                        id={`${formId}-birth`}
+                        className="patient-input"
+                        type="date"
+                        value={draft.patient_birthdate}
+                        onChange={(e) =>
+                          update("patient_birthdate", e.target.value)
+                        }
+                        required={formFields.patient_birthdate.required}
+                      />
+                    </div>
+                  ) : null}
+                  {formFields.patient_social_security.visible ? (
+                    <NirField
+                      id={`${formId}-nir`}
+                      label={formFields.patient_social_security.label}
+                      required={formFields.patient_social_security.required}
+                      value={draft.patient_social_security}
+                      onChange={(v) => update("patient_social_security", v)}
                     />
-                  </div>
-                  <NirField
-                    id={`${formId}-nir`}
-                    value={draft.patient_social_security}
-                    onChange={(v) => update("patient_social_security", v)}
-                  />
+                  ) : null}
                   <div>
                     <label
                       className="patient-label"
@@ -1140,25 +1204,38 @@ export function BookingWizard({
                     onChange={(e) => update("phone", e.target.value)}
                   />
                 </div>
-                <div>
-                  <label className="patient-label" htmlFor={`${formId}-birth`}>
-                    Date de naissance (optionnel)
-                  </label>
-                  <input
-                    id={`${formId}-birth`}
-                    className="patient-input"
-                    type="date"
-                    value={draft.patient_birthdate}
-                    onChange={(e) =>
-                      update("patient_birthdate", e.target.value)
-                    }
+                {formFields.patient_birthdate.visible ? (
+                  <div>
+                    <label
+                      className="patient-label"
+                      htmlFor={`${formId}-birth`}
+                    >
+                      {formFields.patient_birthdate.label}
+                      {formFields.patient_birthdate.required
+                        ? " (obligatoire)"
+                        : " (optionnel)"}
+                    </label>
+                    <input
+                      id={`${formId}-birth`}
+                      className="patient-input"
+                      type="date"
+                      value={draft.patient_birthdate}
+                      onChange={(e) =>
+                        update("patient_birthdate", e.target.value)
+                      }
+                      required={formFields.patient_birthdate.required}
+                    />
+                  </div>
+                ) : null}
+                {formFields.patient_social_security.visible ? (
+                  <NirField
+                    id={`${formId}-nir`}
+                    label={formFields.patient_social_security.label}
+                    required={formFields.patient_social_security.required}
+                    value={draft.patient_social_security}
+                    onChange={(v) => update("patient_social_security", v)}
                   />
-                </div>
-                <NirField
-                  id={`${formId}-nir`}
-                  value={draft.patient_social_security}
-                  onChange={(v) => update("patient_social_security", v)}
-                />
+                ) : null}
               </div>
             )}
           </div>
@@ -1168,7 +1245,7 @@ export function BookingWizard({
           <div className="space-y-5">
             <fieldset className="space-y-3">
               <legend className="patient-label">Type de véhicule</legend>
-              {VEHICLE_TYPES.map((type) => (
+              {allowedTransportTypes.map((type) => (
                 <button
                   key={type}
                   type="button"
@@ -1201,32 +1278,36 @@ export function BookingWizard({
               ))}
             </fieldset>
 
-            <fieldset className="space-y-3">
-              <legend className="patient-label">Besoins (optionnel)</legend>
-              {PATIENT_SPECIALTY_OPTIONS.filter((opt) =>
-                specialtiesAllowedForVehicle(draft.transport_type).includes(
-                  opt.key,
-                ),
-              ).map(({ key, label }) => (
-                <label
-                  key={key}
-                  className="patient-choice flex cursor-pointer items-center gap-3"
-                >
-                  <input
-                    type="checkbox"
-                    className="size-5 accent-[var(--accent)]"
-                    checked={draft.specialties[key]}
-                    onChange={(e) =>
-                      update("specialties", {
-                        ...draft.specialties,
-                        [key]: e.target.checked,
-                      })
-                    }
-                  />
-                  <span>{label}</span>
-                </label>
-              ))}
-            </fieldset>
+            {formFields.specialties.visible ? (
+              <fieldset className="space-y-3">
+                <legend className="patient-label">
+                  {formFields.specialties.label}
+                </legend>
+                {PATIENT_SPECIALTY_OPTIONS.filter((opt) =>
+                  specialtiesAllowedForVehicle(draft.transport_type).includes(
+                    opt.key,
+                  ),
+                ).map(({ key, label }) => (
+                  <label
+                    key={key}
+                    className="patient-choice flex cursor-pointer items-center gap-3"
+                  >
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-[var(--accent)]"
+                      checked={draft.specialties[key]}
+                      onChange={(e) =>
+                        update("specialties", {
+                          ...draft.specialties,
+                          [key]: e.target.checked,
+                        })
+                      }
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </fieldset>
+            ) : null}
 
             <fieldset className="space-y-3">
               <legend className="patient-label">Société d’ambulances</legend>
@@ -1516,10 +1597,14 @@ function NirField({
   id,
   value,
   onChange,
+  label = "Numéro de sécurité sociale (optionnel)",
+  required = false,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
+  label?: string;
+  required?: boolean;
 }) {
   const digits = normalizeNirInput(value);
   const alert = nirValidationMessage(digits);
@@ -1527,7 +1612,8 @@ function NirField({
   return (
     <div>
       <label className="patient-label" htmlFor={id}>
-        Numéro de sécurité sociale (optionnel)
+        {label}
+        {required ? " (obligatoire)" : ""}
       </label>
       <input
         id={id}
@@ -1539,6 +1625,7 @@ function NirField({
         maxLength={15}
         autoComplete="off"
         placeholder="15 chiffres"
+        required={required}
         aria-invalid={alert ? true : undefined}
         aria-describedby={alert ? `${id}-hint` : `${id}-help`}
       />

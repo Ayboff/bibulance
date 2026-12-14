@@ -64,6 +64,18 @@ export async function listBookableCompanies(client: Client) {
   return (data ?? []) as { id: string; name: string; slug: string }[];
 }
 
+export async function listPartnerPoolCompanies(client: Client) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (client as any).rpc(
+    "list_partner_pool_companies",
+  );
+  if (error) {
+    // Migration pas encore appliquée : repli sur bookable
+    return listBookableCompanies(client);
+  }
+  return (data ?? []) as { id: string; name: string; slug: string }[];
+}
+
 export type CreatePatientMissionResult = {
   mission: Mission;
   missions: Mission[];
@@ -84,7 +96,7 @@ export async function createPatientMission(
 
   let targetCompanies: { id: string; name: string; slug: string }[];
   if (dispatchMode === "partners") {
-    targetCompanies = await listBookableCompanies(client);
+    targetCompanies = await listPartnerPoolCompanies(client);
     if (targetCompanies.length === 0) {
       throw new ApiError(400, "Aucune société partenaire disponible");
     }

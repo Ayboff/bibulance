@@ -3,9 +3,8 @@ import { getSessionContext } from "@/lib/auth/session";
 import {
   getCompanyBySlug,
   listBookableCompaniesPublic,
+  type BookableCompanyPublic,
 } from "@/lib/missions/guest-service";
-import { listBookableCompanies } from "@/lib/missions/service";
-import { createClient } from "@/lib/supabase/server";
 
 type SearchParams = Promise<{
   societe?: string;
@@ -22,17 +21,7 @@ export default async function CommanderPage({
   const params = await searchParams;
   const slug = (params.societe || params.company || "").trim().toLowerCase();
 
-  let companies: { id: string; name: string; slug: string }[] = [];
-  if (session) {
-    try {
-      const supabase = await createClient();
-      companies = await listBookableCompanies(supabase);
-    } catch {
-      companies = await listBookableCompaniesPublic();
-    }
-  } else {
-    companies = await listBookableCompaniesPublic();
-  }
+  let companies: BookableCompanyPublic[] = await listBookableCompaniesPublic();
 
   let presetCompanyId: string | undefined;
   if (slug) {
