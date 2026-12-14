@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { normalizeVehicleType } from "@/lib/missions/schema";
 import {
+  sanitizeSpecialtiesForVehicle,
+  specialtiesAllowedForVehicle,
   vehicleTypeLabel,
   vehicleTypePatientHint,
   vehicleTypeShortLabel,
@@ -28,5 +30,22 @@ describe("vehicle types incl. TPMR", () => {
     expect(vehicleTypePatientHint("TPMR")).toMatch(/fauteuil|mobilité/i);
     expect(vehicleTypeLabel("AMB")).toBe("Ambulance");
     expect(vehicleTypeLabel("VSL")).toMatch(/VSL/);
+  });
+
+  it("limits VSL needs to accompagnant only", () => {
+    expect(specialtiesAllowedForVehicle("VSL")).toEqual(["accompagnant"]);
+    expect(
+      sanitizeSpecialtiesForVehicle("VSL", {
+        accompagnant: true,
+        fauteuil: true,
+        oxygene: true,
+      }),
+    ).toEqual({
+      accompagnant: true,
+      fauteuil: false,
+      oxygene: false,
+    });
+    expect(specialtiesAllowedForVehicle("AMB")).toContain("oxygene");
+    expect(specialtiesAllowedForVehicle("TPMR")).toContain("fauteuil");
   });
 });
