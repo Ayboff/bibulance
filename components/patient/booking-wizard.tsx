@@ -11,6 +11,9 @@ import {
   suggestDefaultTime,
 } from "@/lib/missions/booking-meta";
 import {
+  PATIENT_SPECIALTY_OPTIONS,
+  sanitizeSpecialtiesForVehicle,
+  specialtiesAllowedForVehicle,
   vehicleTypeLabel,
   vehicleTypePatientHint,
   VEHICLE_TYPES,
@@ -225,11 +228,22 @@ export function BookingWizard({
         };
         const { patient_social_security: _nir, stepIndex: savedStep, ...rest } =
           parsed;
-        setDraft((prev) => ({
-          ...prev,
-          ...rest,
-          patient_social_security: "",
-        }));
+        setDraft((prev) => {
+          const merged = {
+            ...prev,
+            ...rest,
+            patient_social_security: "",
+          };
+          const transport =
+            merged.transport_type ?? prev.transport_type ?? "VSL";
+          return {
+            ...merged,
+            specialties: sanitizeSpecialtiesForVehicle(
+              transport,
+              merged.specialties ?? prev.specialties,
+            ),
+          };
+        });
         if (
           typeof savedStep === "number" &&
           savedStep >= 0 &&
@@ -458,7 +472,10 @@ export function BookingWizard({
           transport_type: draft.transport_type,
           trip_type: draft.trip_type,
           occurrences: previewOccurrences,
-          specialties: draft.specialties,
+          specialties: sanitizeSpecialtiesForVehicle(
+            draft.transport_type,
+            draft.specialties,
+          ),
         }),
       });
       const json = await res.json();
@@ -1159,14 +1176,20 @@ export function BookingWizard({
                   data-selected={draft.transport_type === type}
                   aria-pressed={draft.transport_type === type}
                   onClick={() => {
-                    setDraft((d) => ({
-                      ...d,
-                      transport_type: type,
-                      specialties:
-                        type === "TPMR"
-                          ? { ...d.specialties, fauteuil: true }
-                          : d.specialties,
-                    }));
+                    setDraft((d) => {
+                      let specialties = sanitizeSpecialtiesForVehicle(
+                        type,
+                        d.specialties,
+                      );
+                      if (type === "TPMR") {
+                        specialties = { ...specialties, fauteuil: true };
+                      }
+                      return {
+                        ...d,
+                        transport_type: type,
+                        specialties,
+                      };
+                    });
                     setError(null);
                   }}
                 >
@@ -1180,13 +1203,11 @@ export function BookingWizard({
 
             <fieldset className="space-y-3">
               <legend className="patient-label">Besoins (optionnel)</legend>
-              {(
-                [
-                  ["accompagnant", "Accompagnant"],
-                  ["fauteuil", "Fauteuil roulant"],
-                  ["oxygene", "Oxygène"],
-                ] as const
-              ).map(([key, label]) => (
+              {PATIENT_SPECIALTY_OPTIONS.filter((opt) =>
+                specialtiesAllowedForVehicle(draft.transport_type).includes(
+                  opt.key,
+                ),
+              ).map(({ key, label }) => (
                 <label
                   key={key}
                   className="patient-choice flex cursor-pointer items-center gap-3"
@@ -1351,7 +1372,12 @@ export function BookingWizard({
               <ReviewRow
                 label="Besoins"
                 value={
-                  Object.entries(draft.specialties)
+                  Object.entries(
+                    sanitizeSpecialtiesForVehicle(
+                      draft.transport_type,
+                      draft.specialties,
+                    ),
+                  )
                     .filter(([, v]) => v)
                     .map(([k]) =>
                       k === "accompagnant"

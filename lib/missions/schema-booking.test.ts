@@ -41,6 +41,26 @@ describe("createPatientMissionSchema regression", () => {
     ).toBe(true);
   });
 
+  it("strips fauteuil/oxygène when transport is VSL", () => {
+    const r = createPatientMissionSchema.safeParse({
+      ...base,
+      transport_type: "VSL",
+      specialties: {
+        accompagnant: true,
+        fauteuil: true,
+        oxygene: true,
+      },
+    });
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect(r.data.specialties).toEqual({
+        accompagnant: true,
+        fauteuil: false,
+        oxygene: false,
+      });
+    }
+  });
+
   it("rejects letter-only NIR that would previously collapse to empty", () => {
     const r = createPatientMissionSchema.safeParse({
       ...base,

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { isDateTimeInPast } from "@/lib/missions/booking-meta";
 import { parisWallToUtcIso } from "@/lib/missions/timezone";
+import { sanitizeSpecialtiesForVehicle } from "@/lib/missions/vehicle-type";
 
 export const vehicleTypeSchema = z.enum(["AMB", "VSL", "TPMR"]);
 export const tripTypeSchema = z.enum(["aller", "retour", "aller_retour"]);
@@ -203,6 +204,16 @@ export const createPatientMissionSchema = z
         });
       }
     }
+  })
+  .transform((data) => {
+    if (!data.specialties) return data;
+    return {
+      ...data,
+      specialties: sanitizeSpecialtiesForVehicle(
+        data.transport_type,
+        data.specialties,
+      ),
+    };
   });
 
 export const listMissionsQuerySchema = z.object({
