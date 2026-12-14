@@ -27,6 +27,7 @@ import {
   toDatetimeLocalValue,
 } from "@/lib/missions/format";
 import { useCompanyMissionsRealtime } from "@/lib/missions/realtime";
+import { redactMissionPiiForStaff } from "@/lib/privacy/mission-pii";
 import type { Mission, MissionStatus, SourcePlatform, VehicleType } from "@/types/database";
 
 type Vehicle = {
@@ -68,15 +69,16 @@ const PLATFORM_OPTIONS: Array<SourcePlatform | "all"> = [
 ];
 
 function mergeMission(list: Mission[], mission: Mission, eventType: string) {
-  if (eventType === "DELETE" || mission.deleted_at) {
-    return list.filter((m) => m.id !== mission.id);
+  const safe = redactMissionPiiForStaff(mission);
+  if (eventType === "DELETE" || safe.deleted_at) {
+    return list.filter((m) => m.id !== safe.id);
   }
-  const idx = list.findIndex((m) => m.id === mission.id);
+  const idx = list.findIndex((m) => m.id === safe.id);
   if (idx === -1) {
-    return [...list, mission].sort((a, b) => a.rdv_time.localeCompare(b.rdv_time));
+    return [...list, safe].sort((a, b) => a.rdv_time.localeCompare(b.rdv_time));
   }
   const next = [...list];
-  next[idx] = mission;
+  next[idx] = safe;
   return next;
 }
 
@@ -796,6 +798,25 @@ function specialtyChips(mission: Mission): string[] {
 function BookingContactBlock({ mission }: { mission: Mission }) {
   const meta = getMissionBookingMeta(mission);
   const chips = specialtyChips(mission);
+
+  if (!mission.accepted_bibulance) {
+    return (
+      <div className="mt-3 space-y-1.5 rounded-lg border border-border/80 bg-background/80 px-3 py-2.5 text-sm">
+        <p className="text-xs font-bold uppercase tracking-wide text-accent">
+          Données protégées (RGPD)
+        </p>
+        <p className="text-muted">
+          Téléphone, n° de sécu. et date de naissance visibles uniquement après
+          acceptation de la course.
+        </p>
+        {chips.length > 0 ? (
+          <p className="text-xs font-medium text-ink">
+            Besoins : {chips.join(" · ")}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div className="mt-3 space-y-1.5 rounded-lg border border-border/80 bg-background/80 px-3 py-2.5 text-sm">

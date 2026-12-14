@@ -20,6 +20,10 @@ import {
 import { findOverlappingVehicleMissions } from "@/lib/fleet/availability";
 import { formatTime } from "@/lib/missions/format";
 import { sealNir } from "@/lib/privacy/nir";
+import {
+  redactMissionPiiForStaff,
+  redactMissionsPiiForStaff,
+} from "@/lib/privacy/mission-pii";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database, Json, Mission, MissionStatus } from "@/types/database";
 
@@ -318,6 +322,11 @@ export async function listMissions(
         .toLowerCase();
       return hay.includes(q);
     });
+  }
+
+  // Staff société : pas de PII avant acceptation (RGPD / partenaires)
+  if (query.scope === "company") {
+    return redactMissionsPiiForStaff(rows);
   }
 
   return rows;
