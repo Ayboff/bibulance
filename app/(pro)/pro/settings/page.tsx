@@ -95,7 +95,14 @@ export default async function ProSettingsPage() {
       {isAdmin ? (
         <>
           <div className="space-y-4 rounded-xl border border-border bg-card p-5">
-            <h2 className="text-lg font-semibold">Inviter un collaborateur</h2>
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold">Inviter un collaborateur</h2>
+              <p className="text-sm text-muted">
+                Un email Bibulance est envoyé avec un lien pour rejoindre la
+                société. Le collaborateur doit utiliser exactement l’adresse
+                invitée.
+              </p>
+            </div>
             <InviteMemberForm />
           </div>
 
@@ -103,19 +110,22 @@ export default async function ProSettingsPage() {
             <div className="space-y-3 rounded-xl border border-border bg-card p-5">
               <h2 className="text-lg font-semibold">Invitations en attente</h2>
               <ul className="space-y-3">
-                {invites.map((invite) => (
-                  <li
-                    key={invite.id}
-                    className="rounded-lg bg-background p-3 text-sm"
-                  >
-                    <p className="font-medium">
-                      {invite.email} · {invite.role}
-                    </p>
-                    <p className="mt-1 break-all font-mono text-xs text-muted">
-                      {invite.token}
-                    </p>
-                  </li>
-                ))}
+                {invites.map((invite) => {
+                  const inviteUrl = `/pro/invite?token=${encodeURIComponent(invite.token)}`;
+                  return (
+                    <li
+                      key={invite.id}
+                      className="rounded-lg bg-background p-3 text-sm"
+                    >
+                      <p className="font-medium">
+                        {invite.email} · {invite.role}
+                      </p>
+                      <p className="mt-1 break-all font-mono text-xs text-muted">
+                        {inviteUrl}
+                      </p>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ) : null}

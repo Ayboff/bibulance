@@ -18,14 +18,24 @@ export function InviteMemberForm() {
 
   return (
     <form action={action} className="space-y-4">
-      {state.error ? <Alert>{state.error}</Alert> : null}
-      {state.success ? <Alert tone="success">{state.success}</Alert> : null}
-      {state.token ? (
+      {state.error && !state.token ? <Alert>{state.error}</Alert> : null}
+      {state.success ? (
+        <Alert tone={state.emailSent === false ? "info" : "success"}>
+          {state.success}
+          {state.emailSent === false && state.error ? (
+            <span className="mt-1 block text-sm opacity-90">{state.error}</span>
+          ) : null}
+        </Alert>
+      ) : null}
+      {state.inviteUrl ? (
         <div className="rounded-lg border border-border bg-background p-3">
-          <p className="text-xs font-semibold uppercase text-muted">Code</p>
-          <p className="break-all font-mono text-sm">{state.token}</p>
+          <p className="text-xs font-semibold uppercase text-muted">
+            Lien d’invitation
+          </p>
+          <p className="mt-1 break-all font-mono text-sm">{state.inviteUrl}</p>
           <p className="mt-2 text-xs text-muted">
-            Lien : /pro/invite?token={state.token}
+            Le collaborateur doit se connecter (ou créer un compte) avec
+            l’email invité, puis ouvrir ce lien.
           </p>
         </div>
       ) : null}
@@ -50,7 +60,7 @@ export function InviteMemberForm() {
       </div>
 
       <Button type="submit" loading={pending}>
-        Créer l’invitation
+        Envoyer l’invitation
       </Button>
     </form>
   );
