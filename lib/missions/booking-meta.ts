@@ -33,7 +33,8 @@ function asString(value: unknown): string | null {
 }
 
 export function getMissionBookingMeta(
-  mission: Pick<Mission, "external_payload">,
+  mission: Pick<Mission, "external_payload"> &
+    Partial<Pick<Mission, "accepted_bibulance">>,
 ): MissionBookingMeta {
   const p = asRecord(mission.external_payload);
   const dispatch =
@@ -42,20 +43,24 @@ export function getMissionBookingMeta(
     p.booking_mode === "iterative" || p.booking_mode === "recurring"
       ? "iterative"
       : "once";
+  // RGPD : pas de téléphone / NIR / naissance avant acceptation société
+  const piiAllowed = mission.accepted_bibulance === true;
+
   return {
     dispatch_mode: dispatch,
     booking_mode: booking,
     broadcast_id: asString(p.broadcast_id),
     series_id: asString(p.series_id),
-    phone: asString(p.phone),
+    phone: piiAllowed ? asString(p.phone) : null,
     ordered_for_someone: p.ordered_for_someone === true,
     relative_firstname: asString(p.relative_firstname),
     relative_lastname: asString(p.relative_lastname),
     relative_relation: asString(p.relative_relation),
-    relative_phone: asString(p.relative_phone),
-    patient_birthdate: asString(p.patient_birthdate),
+    relative_phone: piiAllowed ? asString(p.relative_phone) : null,
+    patient_birthdate: piiAllowed ? asString(p.patient_birthdate) : null,
     // Always masked for UI — never expose full NIR in boards/logs consumers.
     patient_social_security: (() => {
+      if (!piiAllowed) return null;
       const raw = asString(p.patient_social_security);
       if (!raw) return null;
       const masked = displayNirSafe(raw);

@@ -29,6 +29,7 @@ import {
 } from "@/lib/missions/format";
 import { useCompanyMissionsRealtime } from "@/lib/missions/realtime";
 import { vehicleTypeLabel } from "@/lib/missions/vehicle-type";
+import { redactMissionPiiForStaff } from "@/lib/privacy/mission-pii";
 import type { Mission, VehicleType } from "@/types/database";
 
 type ViewMode = "upcoming" | "history";
@@ -40,15 +41,16 @@ type Vehicle = {
 };
 
 function mergeMission(list: Mission[], mission: Mission, eventType: string) {
-  if (eventType === "DELETE" || mission.deleted_at) {
-    return list.filter((m) => m.id !== mission.id);
+  const safe = redactMissionPiiForStaff(mission);
+  if (eventType === "DELETE" || safe.deleted_at) {
+    return list.filter((m) => m.id !== safe.id);
   }
-  const idx = list.findIndex((m) => m.id === mission.id);
+  const idx = list.findIndex((m) => m.id === safe.id);
   if (idx === -1) {
-    return [...list, mission].sort((a, b) => a.rdv_time.localeCompare(b.rdv_time));
+    return [...list, safe].sort((a, b) => a.rdv_time.localeCompare(b.rdv_time));
   }
   const next = [...list];
-  next[idx] = mission;
+  next[idx] = safe;
   return next;
 }
 
@@ -519,33 +521,45 @@ function ConfirmedMissionDetail({
           label="Nom"
           value={`${mission.patient_last_name ?? ""} ${mission.patient_first_name ?? ""}`.trim() || "—"}
         />
-        {birth ? <DetailRow label="Date de naissance" value={birth} /> : null}
-        {meta.phone ? (
+        {!mission.accepted_bibulance ? (
           <DetailRow
-            label="Téléphone"
-            value={
-              <a
-                href={`tel:${meta.phone.replace(/\s/g, "")}`}
-                className="font-semibold text-accent underline-offset-2 hover:underline"
-              >
-                {meta.phone}
-              </a>
-            }
+            label="Coordonnées"
+            value="Visibles après acceptation (RGPD)"
+            muted
           />
         ) : (
-          <DetailRow label="Téléphone" value="Non renseigné" muted />
-        )}
-        {meta.patient_social_security ? (
-          <DetailRow
-            label="N° sécu."
-            value={
-              <span className="font-semibold tabular-nums">
-                {meta.patient_social_security}
-              </span>
-            }
-          />
-        ) : (
-          <DetailRow label="N° sécu." value="Non renseigné" muted />
+          <>
+            {birth ? (
+              <DetailRow label="Date de naissance" value={birth} />
+            ) : null}
+            {meta.phone ? (
+              <DetailRow
+                label="Téléphone"
+                value={
+                  <a
+                    href={`tel:${meta.phone.replace(/\s/g, "")}`}
+                    className="font-semibold text-accent underline-offset-2 hover:underline"
+                  >
+                    {meta.phone}
+                  </a>
+                }
+              />
+            ) : (
+              <DetailRow label="Téléphone" value="Non renseigné" muted />
+            )}
+            {meta.patient_social_security ? (
+              <DetailRow
+                label="N° sécu."
+                value={
+                  <span className="font-semibold tabular-nums">
+                    {meta.patient_social_security}
+                  </span>
+                }
+              />
+            ) : (
+              <DetailRow label="N° sécu." value="Non renseigné" muted />
+            )}
+          </>
         )}
       </DetailBlock>
 
@@ -562,7 +576,13 @@ function ConfirmedMissionDetail({
           {meta.relative_relation ? (
             <DetailRow label="Lien" value={meta.relative_relation} />
           ) : null}
-          {meta.relative_phone ? (
+          {!mission.accepted_bibulance ? (
+            <DetailRow
+              label="Tél. demandeur"
+              value="Visible après acceptation"
+              muted
+            />
+          ) : meta.relative_phone ? (
             <DetailRow
               label="Tél. demandeur"
               value={
