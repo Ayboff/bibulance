@@ -24,7 +24,9 @@ export default async function ProInvitePage({
       <div className="space-y-2">
         <h1 className="text-3xl font-semibold">Rejoindre une société</h1>
         <p className="text-muted">
-          Entrez le code d’invitation fourni par votre administrateur.
+          {params.token
+            ? "Confirmez l’invitation reçue par email pour rejoindre l’équipe."
+            : "Collez le lien ou le code d’invitation reçu par email."}
         </p>
       </div>
       <AcceptInviteForm token={params.token} />

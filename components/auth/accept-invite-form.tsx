@@ -24,8 +24,12 @@ export function AcceptInviteForm({ token }: { token?: string }) {
           name="token"
           required
           defaultValue={token}
-          placeholder="Collez le jeton reçu par email"
+          placeholder="Collez le code reçu par email"
         />
+        <p className="mt-2 text-xs text-muted">
+          Connectez-vous avec l’email exact de l’invitation, sinon l’acceptation
+          sera refusée.
+        </p>
       </div>
 
       <Button type="submit" className="w-full" loading={pending}>
