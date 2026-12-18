@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   isActiveUpcomingMission,
@@ -46,6 +46,7 @@ export function PatientTripsList({
 }) {
   const [missions, setMissions] = useState(initialMissions);
   const [liveMessage, setLiveMessage] = useState("");
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const onChange = useCallback(
     ({ eventType, mission }: { eventType: string; mission: Mission }) => {
@@ -67,18 +68,24 @@ export function PatientTripsList({
 
   useMissionsCreatedByRealtime(userId, onChange);
 
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const { upcoming, history } = useMemo(() => {
     const visible = dedupePatientVisibleMissions(missions);
     const up: Mission[] = [];
     const hist: Mission[] = [];
     for (const m of visible) {
-      if (isActiveUpcomingMission(m)) up.push(m);
+      if (isActiveUpcomingMission(m, nowMs)) up.push(m);
       else hist.push(m);
     }
+    // Plus proche RDV en premier (trajets itératifs : tous ceux encore à venir)
     up.sort((a, b) => a.rdv_time.localeCompare(b.rdv_time));
     hist.sort((a, b) => b.rdv_time.localeCompare(a.rdv_time));
     return { upcoming: up, history: hist };
-  }, [missions]);
+  }, [missions, nowMs]);
 
   return (
     <div className="space-y-8">
@@ -89,6 +96,7 @@ export function PatientTripsList({
       <TripSection
         title="À venir"
         empty="Vous n’avez aucun transport à venir."
+        hint="Le prochain départ apparaît en premier. Après l’heure de RDV, le trajet passe en historique."
         missions={upcoming}
         companyNames={companyNames}
         onCancelled={(mission) =>
@@ -108,12 +116,14 @@ export function PatientTripsList({
 function TripSection({
   title,
   empty,
+  hint,
   missions,
   companyNames,
   onCancelled,
 }: {
   title: string;
   empty: string;
+  hint?: string;
   missions: Mission[];
   companyNames: Record<string, string>;
   onCancelled?: (mission: Mission) => void;
@@ -121,9 +131,15 @@ function TripSection({
   const headingId = `section-${title.replace(/\s+/g, "-").toLowerCase()}`;
   return (
     <section aria-labelledby={headingId}>
-      <h2 id={headingId} className="mb-3 text-xl font-bold">
+      <h2
+        id={headingId}
+        className={`text-xl font-bold ${hint ? "mb-1" : "mb-3"}`}
+      >
         {title}
       </h2>
+      {hint ? (
+        <p className="mb-3 text-base text-[var(--muted)]">{hint}</p>
+      ) : null}
       {missions.length === 0 ? (
         <p className="patient-card patient-lead">{empty}</p>
       ) : (

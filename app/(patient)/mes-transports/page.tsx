@@ -62,8 +62,8 @@ export default async function MesTransportsPage() {
         <h1 className="patient-title">Mes trajets</h1>
         <p className="patient-lead mt-2">
           {session
-            ? "Suivez l’état de vos transports. L’heure de prise en charge se met à jour automatiquement."
-            : "Sans compte : vos trajets restent visibles sur cet appareil, ou via votre numéro de téléphone."}
+            ? "Le prochain départ est en tête. Dès que l’heure de RDV est passée, le trajet bascule en historique."
+            : "Sans compte : vos trajets restent visibles sur cet appareil, ou via votre numéro de téléphone. Le prochain départ apparaît en premier."}
         </p>
       </div>
 
