@@ -11,8 +11,8 @@ import type { MissionStatus } from "@/types/database";
 const ALL = Object.keys(MISSION_TRANSITIONS) as MissionStatus[];
 
 describe("mission transitions", () => {
-  it("forbids terminal escapes", () => {
-    for (const terminal of ["done", "cancelled", "refused"] as MissionStatus[]) {
+  it("forbids escapes from done/cancelled; allows refuse undo", () => {
+    for (const terminal of ["done", "cancelled"] as MissionStatus[]) {
       for (const to of ALL) {
         if (to === terminal) {
           expect(canTransitionMissionStatus(terminal, to)).toBe(true);
@@ -21,6 +21,8 @@ describe("mission transitions", () => {
         }
       }
     }
+    expect(canTransitionMissionStatus("refused", "pending_platform")).toBe(true);
+    expect(canTransitionMissionStatus("refused", "done")).toBe(false);
   });
 
   it("allows incoming → pending_platform and refuse", () => {

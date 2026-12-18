@@ -19,7 +19,8 @@ export const MISSION_TRANSITIONS: Record<MissionStatus, readonly MissionStatus[]
     in_progress: ["done", "cancelled", "assigned"],
     done: [],
     cancelled: [],
-    refused: [],
+    // Refus réversible : le régulateur peut ré-accepter s’il s’est trompé.
+    refused: ["pending_platform", "incoming", "confirmed", "assigned"],
   };
 
 export function canTransitionMissionStatus(
