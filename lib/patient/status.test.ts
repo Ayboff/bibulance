@@ -75,6 +75,29 @@ describe("unaccepted past deadline", () => {
     expect(isActiveUpcomingMission(mission({}), beforeRdv)).toBe(true);
   });
 
+  it("moves accepted past-RDV trips to history unless in progress", () => {
+    expect(
+      isActiveUpcomingMission(
+        mission({
+          status: "assigned",
+          accepted_bibulance: true,
+          rdv_time: "2026-11-23T21:00:00.000Z",
+        }),
+        afterRdv,
+      ),
+    ).toBe(false);
+    expect(
+      isActiveUpcomingMission(
+        mission({
+          status: "in_progress",
+          accepted_bibulance: true,
+          rdv_time: "2026-11-23T21:00:00.000Z",
+        }),
+        afterRdv,
+      ),
+    ).toBe(true);
+  });
+
   it("explains expiry to the patient", () => {
     const detail = patientStatusDetail(mission({}), afterRdv);
     expect(detail.label).toBe("Horaires dépassés");

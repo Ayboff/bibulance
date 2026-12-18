@@ -1,4 +1,5 @@
 import { getMissionBookingMeta } from "@/lib/missions/booking-meta";
+import { isRdvPassed } from "@/lib/missions/dates";
 import type { Mission, MissionStatus } from "@/types/database";
 
 /** Plain-language status for patients (no ops jargon). */
@@ -81,7 +82,11 @@ export function isUnacceptedPastDeadline(
   return rdvMs < nowMs;
 }
 
-/** Active trips that still belong in the « À venir » feed. */
+/**
+ * Trips that still belong in the patient « À venir » feed.
+ * Past RDV → historique (sauf course encore `in_progress`).
+ * Terminal / non acceptée hors délai → historique.
+ */
 export function isActiveUpcomingMission(
   mission: Pick<
     Mission,
@@ -91,7 +96,8 @@ export function isActiveUpcomingMission(
 ): boolean {
   if (isTerminalMissionStatus(mission.status)) return false;
   if (isUnacceptedPastDeadline(mission, nowMs)) return false;
-  return true;
+  if (mission.status === "in_progress") return true;
+  return !isRdvPassed(mission.rdv_time, nowMs);
 }
 
 export function patientStatus(status: string) {
