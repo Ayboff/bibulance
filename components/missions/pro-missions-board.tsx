@@ -14,6 +14,7 @@ import { getMissionBookingMeta } from "@/lib/missions/booking-meta";
 import {
   computeMissionKpis,
   formatDateKeyLong,
+  isActiveForRegulation,
   isConfirmedMission,
   shiftDateKey,
   toDateKey,
@@ -95,6 +96,8 @@ export function ProMissionsBoard({
   const [vehicles] = useState(initialVehicles);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dateKey, setDateKey] = useState(todayKey());
+  const [boardView, setBoardView] = useState<"active" | "history">("active");
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<MissionStatus | "all">("all");
   const [platform, setPlatform] = useState<SourcePlatform | "all">("all");
@@ -113,14 +116,19 @@ export function ProMissionsBoard({
 
   useCompanyMissionsRealtime(companyId, onRealtime);
 
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const kpis = useMemo(
-    () => computeMissionKpis(missions, dateKey),
-    [missions, dateKey],
+    () => computeMissionKpis(missions, dateKey, nowMs),
+    [missions, dateKey, nowMs],
   );
 
-  const filtered = useMemo(() => {
+  const { filtered, activeCount, historyCount } = useMemo(() => {
     const query = q.trim().toLowerCase();
-    return missions
+    const ofDay = missions
       .filter((m) => toDateKey(m.rdv_time) === dateKey)
       .filter((m) => (hideConfirmed ? !isConfirmedMission(m) : true))
       .filter((m) => (status === "all" ? true : m.status === status))
@@ -141,23 +149,39 @@ export function ProMissionsBoard({
           .join(" ")
           .toLowerCase();
         return hay.includes(query);
-      })
-      .sort((a, b) => {
-        const rank = (m: Mission) => {
-          if (!m.accepted_bibulance) return 0;
-          if (!m.platform_confirmation) return 1;
-          if (!m.assigned_vehicle_id) return 2;
-          return 3;
-        };
-        const d = rank(a) - rank(b);
-        return d !== 0 ? d : a.rdv_time.localeCompare(b.rdv_time);
       });
-  }, [missions, dateKey, hideConfirmed, status, platform, q]);
+
+    const active = ofDay.filter((m) => isActiveForRegulation(m, nowMs));
+    const history = ofDay.filter((m) => !isActiveForRegulation(m, nowMs));
+    const pool = boardView === "active" ? active : history;
+
+    const sorted = [...pool].sort((a, b) => {
+      if (boardView === "history") {
+        return b.rdv_time.localeCompare(a.rdv_time);
+      }
+      const rank = (m: Mission) => {
+        if (!m.accepted_bibulance) return 0;
+        if (!m.platform_confirmation) return 1;
+        if (!m.assigned_vehicle_id) return 2;
+        return 3;
+      };
+      const d = rank(a) - rank(b);
+      return d !== 0 ? d : a.rdv_time.localeCompare(b.rdv_time);
+    });
+
+    return {
+      filtered: sorted,
+      activeCount: active.length,
+      historyCount: history.length,
+    };
+  }, [missions, dateKey, hideConfirmed, status, platform, q, nowMs, boardView]);
 
   const selected =
     filtered.find((m) => m.id === selectedId) ??
     missions.find((m) => m.id === selectedId) ??
     null;
+
+  const actionsEnabled = boardView === "active";
 
   useEffect(() => {
     if (selectedId && !filtered.some((m) => m.id === selectedId)) {
@@ -237,19 +261,21 @@ export function ProMissionsBoard({
       missions.filter(
         (m) =>
           toDateKey(m.rdv_time) === dateKey &&
+          isActiveForRegulation(m, nowMs) &&
           getMissionBookingMeta(m).dispatch_mode === "partners",
       ).length,
-    [missions, dateKey],
+    [missions, dateKey, nowMs],
   );
 
   const iterativeOfDay = useMemo(
     () =>
       missions.filter((m) => {
         if (toDateKey(m.rdv_time) !== dateKey) return false;
+        if (!isActiveForRegulation(m, nowMs)) return false;
         const meta = getMissionBookingMeta(m);
         return meta.booking_mode === "iterative" || !!meta.series_id;
       }).length,
-    [missions, dateKey],
+    [missions, dateKey, nowMs],
   );
 
   return (
@@ -265,6 +291,33 @@ export function ProMissionsBoard({
         />
         <Kpi label="Partenaires" value={partnersOfDay} />
         <Kpi label="Itératifs" value={iterativeOfDay} />
+      </div>
+
+      <div
+        className="inline-flex w-full max-w-md rounded-xl border border-border bg-card p-1 shadow-[0_8px_24px_-20px_rgb(26_35_50_/_0.4)]"
+        role="tablist"
+        aria-label="Périmètre missions du jour"
+      >
+        <BoardViewTab
+          active={boardView === "active"}
+          onClick={() => {
+            setBoardView("active");
+            setSelectedId(null);
+          }}
+          label="À réguler"
+          count={activeCount}
+          hint="RDV à venir"
+        />
+        <BoardViewTab
+          active={boardView === "history"}
+          onClick={() => {
+            setBoardView("history");
+            setSelectedId(null);
+          }}
+          label="Historique"
+          count={historyCount}
+          hint="RDV dépassé"
+        />
       </div>
 
       <div className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-card/95 p-4 shadow-[0_10px_30px_-22px_rgb(26_35_50_/_0.35)] backdrop-blur">
@@ -376,7 +429,9 @@ export function ProMissionsBoard({
               {filtered.length} mission{filtered.length > 1 ? "s" : ""}
             </p>
             <p className="text-xs font-medium text-muted">
-              Cliquez une ligne pour réguler
+              {boardView === "active"
+                ? "Cliquez une ligne pour réguler"
+                : "RDV passé — consultation"}
             </p>
           </div>
 
@@ -429,7 +484,9 @@ export function ProMissionsBoard({
             })}
             {filtered.length === 0 ? (
               <li className="px-4 py-10 text-center text-muted">
-                Aucune mission pour ce filtre.
+                {boardView === "active"
+                  ? "Aucune mission à réguler pour ce filtre."
+                  : "Aucune mission passée pour ce filtre."}
               </li>
             ) : null}
           </ul>
@@ -503,7 +560,9 @@ export function ProMissionsBoard({
               {filtered.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="px-4 py-10 text-center text-muted">
-                    Aucune mission pour ce filtre.
+                    {boardView === "active"
+                      ? "Aucune mission à réguler pour ce filtre."
+                      : "Aucune mission passée pour ce filtre."}
                   </td>
                 </tr>
               ) : null}
@@ -513,7 +572,7 @@ export function ProMissionsBoard({
 
         <aside className="h-fit space-y-4 rounded-2xl border border-border/80 bg-card p-5 shadow-[0_10px_30px_-22px_rgb(26_35_50_/_0.35)] lg:sticky lg:top-4">
           <h2 className="text-lg font-semibold tracking-tight">
-            Action régulateur
+            {actionsEnabled ? "Action régulateur" : "Détail (historique)"}
           </h2>
           {!selected ? (
             <p className="text-sm text-muted">
@@ -521,6 +580,12 @@ export function ProMissionsBoard({
             </p>
           ) : (
             <div className="space-y-4">
+              {!actionsEnabled ? (
+                <p className="rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted">
+                  RDV dépassé — retirée du tableau de régulation. Consultation
+                  seule.
+                </p>
+              ) : null}
               <div className="text-sm">
                 <p className="text-2xl font-semibold tabular-nums text-ink">
                   {formatTime(selected.rdv_time)}
@@ -556,181 +621,204 @@ export function ProMissionsBoard({
                 <BookingContactBlock mission={selected} />
               </div>
 
-              <div className="flex flex-col gap-2">
-                {!selected.accepted_bibulance &&
-                selected.status !== "refused" &&
-                selected.status !== "cancelled" ? (
-                  <>
-                    <Button
-                      disabled={busy}
-                      onClick={() => {
-                        const partners =
-                          getMissionBookingMeta(selected).dispatch_mode ===
-                          "partners";
-                        if (
-                          partners &&
-                          !window.confirm(
-                            "Accepter cette mission partenaires ? Les autres sociétés verront la demande se fermer.",
-                          )
-                        ) {
-                          return;
-                        }
-                        void patchMission(selected.id, {
-                          accepted_bibulance: true,
-                        });
-                      }}
-                    >
-                      Accepter
-                    </Button>
-                    <Button
-                      variant="danger"
-                      disabled={busy}
-                      onClick={() => {
-                        if (
-                          !window.confirm(
-                            "Refuser cette demande ? Le patient verra la course comme non prise en charge.",
-                          )
-                        ) {
-                          return;
-                        }
-                        void patchMission(selected.id, {
-                          accepted_bibulance: false,
-                          status: "refused",
-                        });
-                      }}
-                    >
-                      Refuser
-                    </Button>
-                  </>
-                ) : null}
+              {actionsEnabled ? (
+                <>
+                  <div className="flex flex-col gap-2">
+                    {!selected.accepted_bibulance &&
+                    selected.status !== "refused" &&
+                    selected.status !== "cancelled" ? (
+                      <>
+                        <Button
+                          disabled={busy}
+                          onClick={() => {
+                            const partners =
+                              getMissionBookingMeta(selected).dispatch_mode ===
+                              "partners";
+                            if (
+                              partners &&
+                              !window.confirm(
+                                "Accepter cette mission partenaires ? Les autres sociétés verront la demande se fermer.",
+                              )
+                            ) {
+                              return;
+                            }
+                            void patchMission(selected.id, {
+                              accepted_bibulance: true,
+                            });
+                          }}
+                        >
+                          Accepter
+                        </Button>
+                        <Button
+                          variant="danger"
+                          disabled={busy}
+                          onClick={() => {
+                            if (
+                              !window.confirm(
+                                "Refuser cette demande ? Le patient verra la course comme non prise en charge.",
+                              )
+                            ) {
+                              return;
+                            }
+                            void patchMission(selected.id, {
+                              accepted_bibulance: false,
+                              status: "refused",
+                            });
+                          }}
+                        >
+                          Refuser
+                        </Button>
+                      </>
+                    ) : null}
 
-                {selected.status !== "refused" &&
-                selected.status !== "cancelled" ? (
-                  <div className="space-y-2 rounded-xl border border-border/70 bg-background/70 p-3">
-                    <Label htmlFor="vehicle">Affecter un véhicule</Label>
-                    <p className="text-xs text-muted">
-                      Les véhicules déjà pris sur ce créneau sont grisés. Voir
-                      aussi le{" "}
-                      <Link href="/pro/fleet" className="text-accent underline">
-                        planning parc
-                      </Link>
-                      .
-                    </p>
-                    <select
-                      id="vehicle"
-                      className="min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base"
-                      value={selected.assigned_vehicle_id ?? ""}
-                      disabled={busy}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        if (!value) {
-                          void patchMission(selected.id, {
-                            assigned_vehicle_id: null,
-                          });
-                          return;
-                        }
-                        const option = vehicleOptions.find((v) => v.id === value);
-                        if (option?.busy) {
-                          window.alert(
-                            `${option.code} : ${option.busy}. Choisissez un autre véhicule.`,
-                          );
-                          e.target.value = selected.assigned_vehicle_id ?? "";
-                          return;
-                        }
-                        if (
-                          !selected.accepted_bibulance &&
-                          !window.confirm(
-                            "Affecter un véhicule accepte aussi la mission. Continuer ?",
-                          )
-                        ) {
-                          e.target.value = selected.assigned_vehicle_id ?? "";
-                          return;
-                        }
-                        void patchMission(selected.id, {
-                          assigned_vehicle_id: value,
-                          ...(selected.accepted_bibulance
-                            ? {}
-                            : { accepted_bibulance: true }),
-                        });
-                      }}
-                    >
-                      <option value="">Choisir un véhicule…</option>
-                      {vehicleOptions.map((v) => (
-                        <option key={v.id} value={v.id} disabled={Boolean(v.busy)}>
-                          {v.code} ({v.vehicle_type})
-                          {v.busy ? ` — ${v.busy}` : " — libre"}
-                        </option>
-                      ))}
-                    </select>
-                    {matchingVehicles.length === 0 ? (
-                      <p className="text-xs text-muted">
-                        Aucun véhicule {selected.vehicle_type} actif.{" "}
-                        <Link href="/pro/fleet" className="text-accent underline">
-                          Ajouter au parc
-                        </Link>
-                      </p>
-                    ) : (
-                      <p className="text-xs text-muted">
-                        {
-                          vehicleOptions.filter((v) => !v.busy).length
-                        }{" "}
-                        libre
-                        {vehicleOptions.filter((v) => !v.busy).length > 1
-                          ? "s"
-                          : ""}{" "}
-                        sur {matchingVehicles.length}{" "}
-                        {selected.vehicle_type}.
-                      </p>
-                    )}
-                    {selected.assigned_vehicle_id ? (
+                    {selected.status !== "refused" &&
+                    selected.status !== "cancelled" ? (
+                      <div className="space-y-2 rounded-xl border border-border/70 bg-background/70 p-3">
+                        <Label htmlFor="vehicle">Affecter un véhicule</Label>
+                        <p className="text-xs text-muted">
+                          Les véhicules déjà pris sur ce créneau sont grisés.
+                          Voir aussi le{" "}
+                          <Link
+                            href="/pro/fleet"
+                            className="text-accent underline"
+                          >
+                            planning parc
+                          </Link>
+                          .
+                        </p>
+                        <select
+                          id="vehicle"
+                          className="min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base"
+                          value={selected.assigned_vehicle_id ?? ""}
+                          disabled={busy}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            if (!value) {
+                              void patchMission(selected.id, {
+                                assigned_vehicle_id: null,
+                              });
+                              return;
+                            }
+                            const option = vehicleOptions.find(
+                              (v) => v.id === value,
+                            );
+                            if (option?.busy) {
+                              window.alert(
+                                `${option.code} : ${option.busy}. Choisissez un autre véhicule.`,
+                              );
+                              e.target.value =
+                                selected.assigned_vehicle_id ?? "";
+                              return;
+                            }
+                            if (
+                              !selected.accepted_bibulance &&
+                              !window.confirm(
+                                "Affecter un véhicule accepte aussi la mission. Continuer ?",
+                              )
+                            ) {
+                              e.target.value =
+                                selected.assigned_vehicle_id ?? "";
+                              return;
+                            }
+                            void patchMission(selected.id, {
+                              assigned_vehicle_id: value,
+                              ...(selected.accepted_bibulance
+                                ? {}
+                                : { accepted_bibulance: true }),
+                            });
+                          }}
+                        >
+                          <option value="">Choisir un véhicule…</option>
+                          {vehicleOptions.map((v) => (
+                            <option
+                              key={v.id}
+                              value={v.id}
+                              disabled={Boolean(v.busy)}
+                            >
+                              {v.code} ({v.vehicle_type})
+                              {v.busy ? ` — ${v.busy}` : " — libre"}
+                            </option>
+                          ))}
+                        </select>
+                        {matchingVehicles.length === 0 ? (
+                          <p className="text-xs text-muted">
+                            Aucun véhicule {selected.vehicle_type} actif.{" "}
+                            <Link
+                              href="/pro/fleet"
+                              className="text-accent underline"
+                            >
+                              Ajouter au parc
+                            </Link>
+                          </p>
+                        ) : (
+                          <p className="text-xs text-muted">
+                            {
+                              vehicleOptions.filter((v) => !v.busy).length
+                            }{" "}
+                            libre
+                            {vehicleOptions.filter((v) => !v.busy).length > 1
+                              ? "s"
+                              : ""}{" "}
+                            sur {matchingVehicles.length}{" "}
+                            {selected.vehicle_type}.
+                          </p>
+                        )}
+                        {selected.assigned_vehicle_id ? (
+                          <Button
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={() =>
+                              patchMission(selected.id, {
+                                assigned_vehicle_id: null,
+                                assigned_driver_id: null,
+                              })
+                            }
+                          >
+                            Désaffecter
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {selected.accepted_bibulance &&
+                    !selected.platform_confirmation ? (
                       <Button
-                        variant="secondary"
                         disabled={busy}
                         onClick={() =>
                           patchMission(selected.id, {
-                            assigned_vehicle_id: null,
-                            assigned_driver_id: null,
+                            platform_confirmation: true,
                           })
                         }
                       >
-                        Désaffecter
+                        Confirmer plateforme
                       </Button>
                     ) : null}
                   </div>
-                ) : null}
 
-                {selected.accepted_bibulance && !selected.platform_confirmation ? (
-                  <Button
-                    disabled={busy}
-                    onClick={() =>
-                      patchMission(selected.id, {
-                        platform_confirmation: true,
-                      })
-                    }
-                  >
-                    Confirmer plateforme
-                  </Button>
-                ) : null}
-              </div>
-
-              <div className="space-y-2 border-t border-border pt-4">
-                <Label htmlFor="pec">Heure de prise en charge (PEC)</Label>
-                <Input
-                  id="pec"
-                  type="datetime-local"
-                  value={pecLocal}
-                  onChange={(e) => setPecLocal(e.target.value)}
-                />
-                <Button
-                  disabled={busy || !pecLocal}
-                  onClick={() => void savePec()}
-                >
-                  Enregistrer la PEC
-                </Button>
-                <p className="text-xs text-muted">
-                  Synchronisée en temps réel vers le particulier.
+                  <div className="space-y-2 border-t border-border pt-4">
+                    <Label htmlFor="pec">Heure de prise en charge (PEC)</Label>
+                    <Input
+                      id="pec"
+                      type="datetime-local"
+                      value={pecLocal}
+                      onChange={(e) => setPecLocal(e.target.value)}
+                    />
+                    <Button
+                      disabled={busy || !pecLocal}
+                      onClick={() => void savePec()}
+                    >
+                      Enregistrer la PEC
+                    </Button>
+                    <p className="text-xs text-muted">
+                      Synchronisée en temps réel vers le particulier.
+                    </p>
+                  </div>
+                </>
+              ) : selected.pec_estimated_time ? (
+                <p className="border-t border-border pt-4 text-sm text-muted">
+                  PEC enregistrée : {formatDateTime(selected.pec_estimated_time)}
                 </p>
-              </div>
+              ) : null}
             </div>
           )}
         </aside>
@@ -749,6 +837,44 @@ const STATUS_LABELS_SAFE: Record<string, string> = {
   cancelled: "Annulée",
   refused: "Refusée",
 };
+
+function BoardViewTab({
+  active,
+  onClick,
+  label,
+  count,
+  hint,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  count: number;
+  hint: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      title={hint}
+      onClick={onClick}
+      className={`flex flex-1 flex-col items-center rounded-lg px-3 py-2.5 text-center transition ${
+        active
+          ? "bg-accent text-accent-foreground shadow-sm"
+          : "text-muted hover:bg-background hover:text-ink"
+      }`}
+    >
+      <span className="text-sm font-semibold">{label}</span>
+      <span
+        className={`mt-0.5 text-xs tabular-nums ${
+          active ? "text-accent-foreground/85" : "text-muted"
+        }`}
+      >
+        {count}
+      </span>
+    </button>
+  );
+}
 
 function Kpi({
   label,

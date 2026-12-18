@@ -47,8 +47,37 @@ export function isConfirmedMission(m: Mission): boolean {
   return m.accepted_bibulance && m.platform_confirmation;
 }
 
-export function computeMissionKpis(missions: Mission[], dateKey: string) {
-  const ofDay = missions.filter((m) => toDateKey(m.rdv_time) === dateKey);
+/** True when the mission RDV instant is strictly before `nowMs`. */
+export function isRdvPassed(
+  rdvTime: string | null | undefined,
+  nowMs = Date.now(),
+): boolean {
+  if (!rdvTime) return false;
+  const t = Date.parse(rdvTime);
+  if (Number.isNaN(t)) return false;
+  return t < nowMs;
+}
+
+/**
+ * Still actionable on the regulator “À réguler” board.
+ * Past RDV leaves the board, except `in_progress` (course en cours).
+ */
+export function isActiveForRegulation(
+  mission: Pick<Mission, "rdv_time" | "status">,
+  nowMs = Date.now(),
+): boolean {
+  if (mission.status === "in_progress") return true;
+  return !isRdvPassed(mission.rdv_time, nowMs);
+}
+
+export function computeMissionKpis(
+  missions: Mission[],
+  dateKey: string,
+  nowMs = Date.now(),
+) {
+  const ofDay = missions
+    .filter((m) => toDateKey(m.rdv_time) === dateKey)
+    .filter((m) => isActiveForRegulation(m, nowMs));
   return {
     ofDay: ofDay.length,
     incoming: ofDay.filter((m) => !m.accepted_bibulance && m.status !== "refused")
