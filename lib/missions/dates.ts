@@ -60,14 +60,45 @@ export function isRdvPassed(
 
 /**
  * Still actionable on the regulator “À réguler” board.
- * Past RDV leaves the board, except `in_progress` (course en cours).
+ * - Refusée / annulée / terminée → historique immédiatement
+ * - RDV passé → historique, sauf `in_progress` (course en cours)
  */
 export function isActiveForRegulation(
   mission: Pick<Mission, "rdv_time" | "status">,
   nowMs = Date.now(),
 ): boolean {
+  if (
+    mission.status === "refused" ||
+    mission.status === "cancelled" ||
+    mission.status === "done"
+  ) {
+    return false;
+  }
   if (mission.status === "in_progress") return true;
   return !isRdvPassed(mission.rdv_time, nowMs);
+}
+
+/**
+ * Refusée par erreur : encore ré-acceptable tant que le RDV n’est pas passé
+ * et que la demande n’a pas été expirée automatiquement.
+ */
+export function canReacceptRefusedMission(
+  mission: Pick<
+    Mission,
+    "status" | "rdv_time" | "accepted_bibulance" | "external_payload"
+  >,
+  nowMs = Date.now(),
+): boolean {
+  if (mission.status !== "refused") return false;
+  if (mission.accepted_bibulance) return false;
+  if (isRdvPassed(mission.rdv_time, nowMs)) return false;
+  const payload = mission.external_payload;
+  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+    if ((payload as Record<string, unknown>).expired_unaccepted === true) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function computeMissionKpis(

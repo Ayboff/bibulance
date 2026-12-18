@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  canReacceptRefusedMission,
   computeMissionKpis,
   isActiveForRegulation,
   isRdvPassed,
@@ -44,6 +45,29 @@ describe("isRdvPassed / isActiveForRegulation", () => {
     });
     expect(isActiveForRegulation(past, now)).toBe(true);
     expect(isActiveForRegulation(pastIncoming, now)).toBe(false);
+  });
+
+  it("moves refused missions to history immediately", () => {
+    const refused = mission({
+      rdv_time: "2026-03-15T14:00:00.000Z",
+      status: "refused",
+    });
+    expect(isActiveForRegulation(refused, now)).toBe(false);
+  });
+
+  it("allows re-accept of refused before RDV", () => {
+    const refused = mission({
+      rdv_time: "2026-03-15T14:00:00.000Z",
+      status: "refused",
+      accepted_bibulance: false,
+    });
+    const pastRefused = mission({
+      rdv_time: "2026-03-15T10:00:00.000Z",
+      status: "refused",
+      accepted_bibulance: false,
+    });
+    expect(canReacceptRefusedMission(refused, now)).toBe(true);
+    expect(canReacceptRefusedMission(pastRefused, now)).toBe(false);
   });
 });
 

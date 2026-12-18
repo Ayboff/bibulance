@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { vehicleBusyLabel } from "@/lib/fleet/availability";
 import { getMissionBookingMeta } from "@/lib/missions/booking-meta";
 import {
+  canReacceptRefusedMission,
   computeMissionKpis,
   formatDateKeyLong,
   isActiveForRegulation,
@@ -182,6 +183,8 @@ export function ProMissionsBoard({
     null;
 
   const actionsEnabled = boardView === "active";
+  const canUndoRefuse =
+    selected != null && canReacceptRefusedMission(selected, nowMs);
 
   useEffect(() => {
     if (selectedId && !filtered.some((m) => m.id === selectedId)) {
@@ -207,6 +210,13 @@ export function ProMissionsBoard({
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Échec mise à jour");
       setMissions((prev) => mergeMission(prev, json.mission, "UPDATE"));
+      if (body.accepted_bibulance === false || body.status === "refused") {
+        setBoardView("history");
+        setSelectedId(id);
+      } else if (body.accepted_bibulance === true) {
+        setBoardView("active");
+        setSelectedId(id);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur");
     } finally {
@@ -582,8 +592,9 @@ export function ProMissionsBoard({
             <div className="space-y-4">
               {!actionsEnabled ? (
                 <p className="rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted">
-                  RDV dépassé — retirée du tableau de régulation. Consultation
-                  seule.
+                  {selected.status === "refused"
+                    ? "Mission refusée — retirée de « À réguler ». Vous pouvez encore l’accepter si le RDV n’est pas passé."
+                    : "Retirée du tableau de régulation. Consultation seule."}
                 </p>
               ) : null}
               <div className="text-sm">
@@ -621,6 +632,28 @@ export function ProMissionsBoard({
                 <BookingContactBlock mission={selected} />
               </div>
 
+              {canUndoRefuse ? (
+                <div className="flex flex-col gap-2">
+                  <Button
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        !window.confirm(
+                          "Ré-accepter cette mission refusée ? Elle reviendra dans « À réguler ».",
+                        )
+                      ) {
+                        return;
+                      }
+                      void patchMission(selected.id, {
+                        accepted_bibulance: true,
+                      });
+                    }}
+                  >
+                    Accepter quand même
+                  </Button>
+                </div>
+              ) : null}
+
               {actionsEnabled ? (
                 <>
                   <div className="flex flex-col gap-2">
@@ -655,7 +688,7 @@ export function ProMissionsBoard({
                           onClick={() => {
                             if (
                               !window.confirm(
-                                "Refuser cette demande ? Le patient verra la course comme non prise en charge.",
+                                "Refuser cette demande ? Elle passera en historique. Le patient verra la course comme non prise en charge.",
                               )
                             ) {
                               return;
